@@ -12,24 +12,24 @@ Cada producto es un registro independiente con identificador, nombre y precio. E
 Quedan fuera de esta versión la gestión de usuarios, las ventas y las existencias.
 
 ### 1.3. Requisitos funcionales
-| Identificador | Funcionalidad | Comportamiento esperado |
-| --- | --- | --- |
-| RF-01 | Consultar productos | Al entrar a la aplicación se muestra una tabla con el identificador, nombre y precio de los productos registrados. |
-| RF-02 | Crear producto | El botón superior «Nuevo producto» abre un formulario para capturar nombre y precio. El identificador se genera automáticamente. |
-| RF-03 | Editar producto | Cada fila tiene una opción para abrir el formulario con los datos actuales y guardar sus cambios, conservando el identificador. |
-| RF-04 | Eliminar producto | Cada fila tiene una opción para borrar ese producto, previa confirmación. |
-| RF-05 | Eliminar seleccionados | Cada fila tiene una casilla. El botón superior «Eliminar seleccionados» permite borrar los productos marcados, previa confirmación. |
-| RF-06 | Seleccionar todos | La casilla del encabezado permite marcar o desmarcar todos los productos del listado. |
-| RF-07 | Eliminar todos | Al marcar todos los productos con la casilla del encabezado, el botón «Eliminar seleccionados» permite borrarlos todos, previa confirmación. |
+| Identificador | Funcionalidad          | Comportamiento esperado                                                                                                                      |
+|---------------|------------------------|----------------------------------------------------------------------------------------------------------------------------------------------|
+| RF-01         | Consultar productos    | Al entrar a la aplicación se muestra una tabla con el identificador, nombre y precio de los productos registrados.                           |
+| RF-02         | Crear producto         | El botón superior «Nuevo producto» abre un formulario para capturar nombre y precio. El identificador se genera automáticamente.             |
+| RF-03         | Editar producto        | Cada fila tiene una opción para abrir el formulario con los datos actuales y guardar sus cambios, conservando el identificador.              |
+| RF-04         | Eliminar producto      | Cada fila tiene una opción para borrar ese producto, previa confirmación.                                                                    |
+| RF-05         | Eliminar seleccionados | Cada fila tiene una casilla. El botón superior «Eliminar seleccionados» permite borrar los productos marcados, previa confirmación.          |
+| RF-06         | Seleccionar todos      | La casilla del encabezado permite marcar o desmarcar todos los productos del listado.                                                        |
+| RF-07         | Eliminar todos         | Al marcar todos los productos con la casilla del encabezado, el botón «Eliminar seleccionados» permite borrarlos todos, previa confirmación. |
 
 Después de guardar o eliminar, la aplicación vuelve al listado y muestra un mensaje con el resultado. Los formularios permiten
 cancelar y regresar sin guardar; cancelar una eliminación conserva los registros.
 
 ### 1.4. Reglas del producto
-| Campo | Regla |
-| --- | --- |
-| `id` | Se genera automáticamente. El usuario no lo captura ni lo modifica. |
-| `nombre` | Obligatorio, de 1 a 100 caracteres después de recortar los espacios exteriores. Se permiten nombres repetidos. |
+| Campo    | Regla                                                                                                                               |
+|----------|-------------------------------------------------------------------------------------------------------------------------------------|
+| `id`     | Se genera automáticamente. El usuario no lo captura ni lo modifica.                                                                 |
+| `nombre` | Obligatorio, de 1 a 100 caracteres después de recortar los espacios exteriores. Se permiten nombres repetidos.                      |
 | `precio` | Obligatorio, entre 0 y 99999999.99, con hasta dos decimales. Se interpreta en pesos mexicanos (MXN) y se muestra con dos decimales. |
 
 Reglas generales de comportamiento:
@@ -178,3 +178,122 @@ Reglas generales de comportamiento:
        el sistema revierte la operación completa, no elimina ninguno y muestra un mensaje indicando que no fue posible completar la eliminación.
 - **Resultado esperado:** todos los productos registrados dejan de aparecer en el listado y se eliminan de la base de datos. 
     El listado queda vacío y muestra el mensaje «No hay productos registrados». Si ocurre algún error, todos los productos se conservan.
+
+## 8. Descripción de secuencias
+
+### 8.1. Secuencia de cada caso de uso principal
+
+Los participantes de los diagramas son el usuario, `ProductoController`, `ProductoExceptionHandler`, `ProductoService`,
+`ProductoRepository` y MySQL. Las llamadas entre clases Java se muestran con su nombre de método; el acceso a MySQL se muestra 
+aparte como operación de persistencia. No se representa el funcionamiento interno de Spring.
+
+#### 8.1.1. Consultar productos
+
+**Nombre:** Consultar productos (CU-01, RF-01).
+
+**Descripción:** el usuario entra a la aplicación, que lo redirige a `/productos`. El controlador solicita la lista a
+`ProductoService.listar()`, que la obtiene del repositorio ordenada por ID ascendente. El controlador 
+muestra `productos/listado.html` con los productos. Si no hay productos, el listado muestra «No hay productos registrados». 
+Si falla la persistencia, se responde con un error general sin detalles internos y sin redirigir de nuevo al listado.
+
+**Diagrama UML:**
+
+![Secuencia de consultar productos](../../diagramas/Secuencia_ConsultarProductos.png)
+
+**Figura 8.1.1.** 
+[Secuencia de consulta del catálogo. Fuente editable](../../diagramas/Secuencia_ConsultarProductos.asta)
+
+#### 8.1.2. Crear producto
+
+**Nombre:** Crear producto (CU-02, RF-02).
+
+**Descripción:** el usuario abre `GET /productos/nuevo` y recibe el formulario vacío en modo «crear». Al enviarlo, 
+el controlador valida el formato y los campos; si fallan, vuelve a mostrar el formulario con los errores y lo capturado, 
+sin llamar al servicio. Si son válidos, llama a `crear(nombre, precio)`. El servicio valida, recorta el nombre y guarda 
+mediante el repositorio. Con un `IllegalArgumentException` se muestra el formulario con el mensaje; ante un fallo de 
+persistencia se comunica un mensaje general sin detalles internos. Si todo sale bien, se redirige a `/productos` con un 
+mensaje de éxito. Cancelar regresa al listado sin guardar.
+
+**Diagrama UML:**
+
+![Secuencia de crear producto:](../../diagramas/Secuencia_CrearProducto.png)
+
+**Figura 8.1.2** [Secuencia de crear producto: Fuente editable](../../diagramas/Secuencia_CrearProducto.asta)
+
+#### 8.1.3. Editar producto
+
+**Nombre:** Editar producto (CU-03, RF-03).
+
+**Descripción:** el usuario abre `GET /productos/{id}/editar`. El controlador obtiene el producto con `obtenerPorId(id)` 
+y muestra el formulario precargado en modo «editar». Al enviarlo, el controlador valida el formato y llama a 
+`actualizar(id, nombre, precio)`. El servicio comprueba que el producto exista, valida y guarda conservando el ID. 
+Si el producto no existe, el servicio lanza `ProductoNoEncontradoException` y `ProductoExceptionHandler` redirige al 
+listado con «No se encontró el producto con ID {id}». Los datos inválidos y los fallos de persistencia se tratan como en 
+la creación. Cancelar regresa al listado sin guardar.
+
+**Diagrama UML:**
+
+![Secuencia de editar producto](../../diagramas/Secuencia_EditarProducto.png)
+
+**Figura 8.1.3.** [Secuencia de editar producto: Fuente editable](../../diagramas/Secuencia_EditarProducto.asta)
+
+
+#### 8.1.4. Eliminar producto
+
+**Nombre:** Eliminar producto (CU-04, RF-04).
+
+**Descripción:** el usuario elige eliminar en una fila y confirma; si cancela, no se envía la operación. 
+El controlador recibe `POST /productos/{id}/eliminar` y llama a `eliminar(id)`. El servicio comprueba que el producto 
+exista y lo elimina mediante el repositorio. Si no existe, `ProductoExceptionHandler` redirige al listado con el mensaje 
+correspondiente. Un ID inválido o un fallo de persistencia se atienden en el controlador, que redirige al listado con un mensaje de error.
+Si todo sale bien, se redirige a `/productos` con un mensaje de éxito.
+
+**Diagrama UML:**
+
+![Secuencia de eliminar producto](../../diagramas/Secuencia_EliminarProducto.png)
+
+**Figura 8.1.4.** [Secuencia de eliminación de un producto. Fuente editable](../../diagramas/Secuencia_EliminarProducto.asta)
+
+#### 8.1.5. Eliminar seleccionados
+
+**Nombre:** Eliminar seleccionados, incluida la selección total (CU-05, CU-06 y CU-07; RF-05, RF-06 y RF-07).
+
+**Descripción:** el usuario marca casillas de productos, o la casilla del encabezado para seleccionarlos todos (RF-06),
+lo cual ocurre en el navegador. Eliminar todos (RF-07) usa este mismo recorrido con todos los productos marcados. 
+Sin selección se muestra «Selecciona al menos un producto» y no se elimina nada. Con selección, el usuario confirma 
+(si cancela, no se envía la operación) y el controlador llama a `eliminarSeleccionados(ids)`. El servicio trabaja en una 
+sola transacción: procesa los IDs repetidos una sola vez, comprueba que existan todos con `findAllById` y los elimina con `deleteAll`. 
+Si falta alguno o falla la persistencia, se revierten todos los cambios y no se elimina ninguno. Si todo sale bien, se 
+redirige a `/productos` con un mensaje de éxito.
+
+**Diagrama UML:**
+
+![Secuencia de eliminar seleccionados](../../diagramas/Secuencia_EliminarSeleccionados.png)
+
+**Figura 8.1.5.** [Secuencia de eliminación de productos seleccionados, que incluye seleccionar todos y eliminar todos. Fuente editable](../../diagramas/Secuencia_EliminarSeleccionados.asta)
+
+> Estas secuencias documentan el diseño inicial a partir de los contratos acordados. Se actualizarán después de implementar 
+> y comprobar los recorridos.
+
+## 9. Descripción de caso de uso
+
+### 9.1. Escenarios de demostración
+
+Los datos son de ejemplo y pueden cambiarse al grabar.
+
+| N.º | Escenario              | Pasos                                                                               | Resultado esperado                                                                                    | Requisito                  |
+|-----|------------------------|-------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------|----------------------------|
+| 1   | Listado                | Entrar a la aplicación.                                                             | Se muestra la tabla de productos por ID ascendente, con botones y casillas.                           | RF-01                      |
+| 2   | Creación               | Pulsar «Nuevo producto», capturar un nombre y un precio válidos y guardar.          | Se vuelve al listado con un mensaje de éxito y el producto aparece con su ID.                         | RF-02                      |
+| 3   | Edición                | Pulsar editar en una fila, cambiar nombre o precio y guardar.                       | Se vuelve al listado con un mensaje de éxito y el ID no cambia.                                       | RF-03                      |
+| 4   | Eliminación individual | Pulsar eliminar en una fila y confirmar.                                            | Se vuelve al listado con un mensaje de éxito y el producto desaparece.                                | RF-04                      |
+| 5   | Selección parcial      | Marcar algunos productos, pulsar «Eliminar seleccionados» y confirmar.              | Desaparecen solo los productos marcados.                                                              | RF-05                      |
+| 6   | Selección total        | Marcar la casilla del encabezado, pulsar «Eliminar seleccionados» y confirmar.      | Se marcan todas las filas y, al confirmar, el listado queda vacío con «No hay productos registrados». | RF-06, RF-07               |
+| 7   | Cancelación            | Iniciar una eliminación y cancelar la confirmación; también cancelar un formulario. | No se elimina ni se guarda nada.                                                                      | RF-02, RF-03, RF-04, RF-05 |
+| 8   | Sin selección          | Pulsar «Eliminar seleccionados» sin marcar productos.                               | Se muestra «Selecciona al menos un producto» y no se elimina nada.                                    | RF-05                      |
+| 9   | Validación fallida     | Crear un producto con un precio inválido (por ejemplo, con más de dos decimales).   | El formulario muestra el error, conserva lo capturado y no se guarda el producto.                     | RF-02                      |
+| 10  | Producto inexistente   | Intentar editar o eliminar un producto que ya no existe.                            | Se vuelve al listado con «No se encontró el producto con ID {id}».                                    | RF-03, RF-04               |
+
+### 9.2. Enlace al video de ejecución
+
+Pendiente. El video y su enlace se agregarán cuando la aplicación funcione y los recorridos se hayan comprobado contra el código.

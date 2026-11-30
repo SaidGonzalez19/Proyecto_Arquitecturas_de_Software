@@ -36,6 +36,8 @@ public class ProductoController {
     private final ProductoService productoService;
 
     /**
+     * Crea el controlador con el servicio que consulta y modifica los productos.
+     *
      * @param productoService servicio que administra el catálogo
      */
     public ProductoController(ProductoService productoService) {
@@ -60,13 +62,19 @@ public class ProductoController {
         });
     }
 
-    /** @return redirección desde la raíz al listado */
+    /**
+     * Abre el catálogo al entrar por la raíz de la aplicación.
+     *
+     * @return redirección al listado de productos
+     */
     @GetMapping("/")
     public String inicio() {
         return VOLVER_AL_LISTADO;
     }
 
     /**
+     * Carga en el modelo los productos que se mostrarán en el catálogo.
+     *
      * @param model recibe los productos ordenados por ID que entrega el servicio
      * @return vista del listado, también cuando el catálogo está vacío
      */
@@ -77,6 +85,8 @@ public class ProductoController {
     }
 
     /**
+     * Prepara el formulario para capturar un producto nuevo.
+     *
      * @param model modelo del formulario
      * @return formulario de creación con un producto vacío
      */
@@ -113,6 +123,8 @@ public class ProductoController {
     }
 
     /**
+     * Carga los datos del producto que se va a editar.
+     *
      * @param id identificador solicitado en la ruta
      * @param model modelo que recibirá el producto existente
      * @param atributosRedireccion mensaje si el ID es inválido
@@ -130,7 +142,7 @@ public class ProductoController {
     }
 
     /**
-     * Actualiza el ID de la ruta. Si el guardado falla, conserva ese ID y la
+     * Actualiza el producto identificado por la ruta. Si el guardado falla, conserva ese ID y la
      * captura para que el usuario pueda corregirla o volver a intentarlo.
      *
      * @param id identificador de la ruta
@@ -160,6 +172,8 @@ public class ProductoController {
     }
 
     /**
+     * Solicita el borrado individual y comunica el resultado al volver al listado.
+     *
      * @param id identificador del producto cuya eliminación se confirmó
      * @param atributosRedireccion resultado de la operación
      * @return redirección al listado
@@ -204,6 +218,9 @@ public class ProductoController {
      * de dos decimales se aplica a la escala del valor recibido, igual que en
      * el servicio: {@code 10.5} y {@code 10.50} se aceptan; {@code 10.500} y
      * {@code 12.345} se rechazan.
+     *
+     * @param producto valores capturados en el formulario
+     * @param resultado errores que se mostrarán junto a los campos
      */
     private void validarFormulario(Producto producto, BindingResult resultado) {
         String nombre = producto.getNombre() == null ? "" : producto.getNombre().strip();
@@ -224,7 +241,14 @@ public class ProductoController {
         }
     }
 
-    /** Reutiliza la instancia enlazada para conservar sus valores y su BindingResult. */
+    /**
+     * Prepara la vista con el producto que contiene los valores capturados.
+     *
+     * @param producto instancia asociada a los campos del formulario
+     * @param modo operación del formulario, {@code crear} o {@code editar}
+     * @param model modelo que recibe el producto y el modo
+     * @return nombre de la plantilla del formulario
+     */
     private String prepararFormulario(Producto producto, String modo, Model model) {
         model.addAttribute("producto", producto);
         model.addAttribute("modo", modo);

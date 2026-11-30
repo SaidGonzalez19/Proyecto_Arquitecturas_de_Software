@@ -33,7 +33,7 @@ El Gestor de Productos es una aplicación web local que permite consultar, crear
     - [5.1. Árbol de paquetes y archivos](#51-árbol-de-paquetes-y-archivos)
     - [5.2. Correspondencia entre archivos y componentes](#52-correspondencia-entre-archivos-y-componentes)
 - [6. Descripción de clases e interfaces Java](#6-descripción-de-clases-e-interfaces-java)
-    - [6.1. Descripción individual según el formato solicitado](#61-descripción-individual-según-el-formato-solicitado)
+    - [6.1. Descripción individual de clases e interfaces](#61-descripción-individual-de-clases-e-interfaces)
     - [6.2. Diagrama general de clases](#62-diagrama-general-de-clases)
 - [7. Diseño de datos](#7-diseño-de-datos)
     - [7.1. Base de datos y tabla productos](#71-base-de-datos-y-tabla-productos)
@@ -575,66 +575,166 @@ El manejador solo reconoce `ProductoNoEncontradoException`, `DataAccessException
 
 #### ProductoService
 
-| Dato | Descripción |
+| Dato | Definición |
 | --- | --- |
-| Tipo, paquete y componente | Clase de `com.equipo.gestorproductos.service`. Pertenece a Gestión de productos. |
-| Responsabilidad | Valida IDs, nombre, precio y selección. Define las transacciones que reúnen las operaciones de consulta o modificación. |
-| Relaciones | Spring inyecta `ProductoRepository` en `private final ProductoRepository productoRepository`. El servicio gestiona objetos `Producto` y lanza `ProductoNoEncontradoException` cuando falta un registro. |
-| Atributos de reglas | `NOMBRE_MAX_LONGITUD` fija 100 caracteres, `PRECIO_MAXIMO` fija 99999999.99 y `PRECIO_ESCALA_MAXIMA` fija dos decimales. Las constantes `MSG_*` almacenan mensajes de validación. |
+| Tipo | Clase. |
+| Paquete | `com.equipo.gestorproductos.service` |
+| Componente | Gestión de productos. |
 
-| Firma | Comportamiento | Contrato |
+Concentra la lógica de negocio del catálogo: valida y normaliza nombre, precio, IDs y selección; comprueba la existencia de productos y coordina las operaciones con `ProductoRepository`. Se anota con `@Service` y `@Transactional` a nivel de clase. Las lecturas `listar` y `obtenerPorId` usan `@Transactional(readOnly = true)`. No conoce rutas, vistas ni mensajes flash.
+
+**Dependencias y relaciones**
+
+| Clase o interfaz relacionada | Relación y propósito |
+| --- | --- |
+| `ProductoRepository` | Asociación dirigida mediante `productoRepository`, inyectado por constructor. Utiliza las operaciones IP-01 a IP-06. |
+| `Producto` | Entidad que consulta, crea, modifica y devuelve. |
+| `ProductoNoEncontradoException` | Excepción que lanza cuando un producto solicitado no existe. |
+| `Sort` | Define el orden ascendente por ID de `listar`. |
+| `ProductoController` | Consume las operaciones IG-01 a IG-06 de Gestión de productos. |
+
+**Atributos**
+
+| Nombre | Tipo | Visibilidad | Valor inicial o asignación | Descripción |
+| --- | --- | --- | --- | --- |
+| `productoRepository` | `ProductoRepository` | `private final` | Inyectado mediante el constructor. | Acceso a los datos del catálogo. |
+| `NOMBRE_MAX_LONGITUD` | `int` | `private static final` | `100` | Longitud máxima del nombre tras recortarlo. |
+| `PRECIO_MAXIMO` | `BigDecimal` | `private static final` | `new BigDecimal("99999999.99")` | Precio máximo permitido; el mínimo es cero. |
+| `PRECIO_ESCALA_MAXIMA` | `int` | `private static final` | `2` | Máximo de decimales del precio. |
+| `MSG_ID_INVALIDO` | `String` | `private static final` | `"El ID del producto debe ser un número positivo"` | Mensaje para un ID nulo o no positivo. |
+| `MSG_NOMBRE_OBLIGATORIO` | `String` | `private static final` | `"El nombre es obligatorio"` | Mensaje para un nombre nulo, vacío o de solo espacios. |
+| `MSG_NOMBRE_LARGO` | `String` | `private static final` | `"El nombre no puede exceder 100 caracteres"` | Mensaje para un nombre demasiado largo. |
+| `MSG_PRECIO_OBLIGATORIO` | `String` | `private static final` | `"El precio es obligatorio"` | Mensaje para un precio nulo. |
+| `MSG_PRECIO_RANGO` | `String` | `private static final` | `"El precio debe estar entre 0 y 99999999.99"` | Mensaje para un precio fuera del rango. |
+| `MSG_PRECIO_DECIMALES` | `String` | `private static final` | `"El precio admite como máximo dos decimales"` | Mensaje para un precio con escala mayor que dos. |
+| `MSG_SELECCION_VACIA` | `String` | `private static final` | `"Selecciona al menos un producto"` | Mensaje para una selección nula o vacía. |
+| `MSG_SELECCION_INVALIDA` | `String` | `private static final` | `"La selección contiene IDs no válidos"` | Mensaje para IDs nulos o no positivos. |
+
+**Operaciones**
+
+| Firma completa | Descripción | Componente e interfaz |
 | --- | --- | --- |
-| `public ProductoService(ProductoRepository productoRepository)` | Recibe el repositorio por constructor. | — |
-| `public List<Producto> listar()` | Devuelve los productos por ID ascendente mediante `findAll(Sort)`. | IG-01 → IP-01 |
-| `public Producto obtenerPorId(Long id)` | Valida el ID y carga el registro con `findById`. | IG-02 → IP-02 |
-| `public Producto crear(String nombre, BigDecimal precio)` | Valida y normaliza, construye una entidad sin ID y devuelve el resultado de `save`. | IG-03 → IP-04 |
-| `public Producto actualizar(Long id, String nombre, BigDecimal precio)` | Valida el ID, busca la entidad, valida los datos y guarda los cambios en el mismo registro. | IG-04 → IP-02, IP-04 |
-| `public void eliminar(Long id)` | Valida el ID, busca el producto y lo elimina mediante `delete`. | IG-05 → IP-02, IP-05 |
-| `public void eliminarSeleccionados(List<Long> ids)` | Valida la selección, consulta los IDs únicos y borra las entidades encontradas si el conjunto está completo. | IG-06 → IP-03, IP-06 |
-| `private void validarId(Long id)` | Rechaza un ID nulo o no positivo. | Interno |
-| `private Producto buscarExistente(Long id)` | Resuelve el resultado de `findById` o lanza la excepción con el ID ausente. | Interno |
-| `private String validarNombre(String nombre)` | Aplica `strip()` y comprueba la longitud en puntos de código. | Interno |
-| `private BigDecimal validarPrecio(BigDecimal precio)` | Comprueba obligatoriedad, escala y rango. Devuelve el precio con escala 2 mediante `RoundingMode.UNNECESSARY`. | Interno |
-| `private Set<Long> validarSeleccion(List<Long> ids)` | Rechaza una lista vacía o con IDs inválidos y devuelve un `LinkedHashSet` que conserva el orden recibido. | Interno |
+| `public ProductoService(ProductoRepository productoRepository)` | Inicializa el servicio con el repositorio que Spring administra. | No aplica |
+| `public List<Producto> listar()` | Consulta mediante `findAll(Sort)` (IP-01). Devuelve todos los productos por ID ascendente o una lista vacía. | Gestión de productos · IG-01 |
+| `public Producto obtenerPorId(Long id)` | Valida el ID y consulta mediante `findById` (IP-02). Lanza `IllegalArgumentException` si el ID es inválido y `ProductoNoEncontradoException` si no existe. | Gestión de productos · IG-02 |
+| `public Producto crear(String nombre, BigDecimal precio)` | Valida y recorta el nombre, valida el precio y guarda un producto nuevo con `save` (IP-04). Devuelve la entidad con el ID generado. | Gestión de productos · IG-03 |
+| `public Producto actualizar(Long id, String nombre, BigDecimal precio)` | Valida el ID, busca el producto, valida los datos y guarda la entidad existente con `save` (IP-04), conservando el ID. Lanza `IllegalArgumentException` si los datos son inválidos y `ProductoNoEncontradoException` si falta el producto. | Gestión de productos · IG-04 |
+| `public void eliminar(Long id)` | Valida el ID, busca el producto con `findById` (IP-02) y lo elimina con `delete` (IP-05). Lanza `IllegalArgumentException` si el ID es inválido y `ProductoNoEncontradoException` si no existe. | Gestión de productos · IG-05 |
+| `public void eliminarSeleccionados(List<Long> ids)` | Valida la selección, carga los productos de los IDs únicos con `findAllById` (IP-03) y elimina los productos seleccionados con `deleteAll` (IP-06) dentro de una sola transacción. Si falta un ID, no elimina ninguno; si ocurre un fallo durante el borrado, la transacción se revierte. | Gestión de productos · IG-06 |
+| `private void validarId(Long id)` | Rechaza un ID nulo o no positivo mediante `IllegalArgumentException`. | No aplica |
+| `private Producto buscarExistente(Long id)` | Devuelve el producto de `findById` o lanza `ProductoNoEncontradoException(id)`. | No aplica |
+| `private String validarNombre(String nombre)` | Recorta con `strip()`, exige un nombre no vacío y limita su longitud a 100 puntos de código. | No aplica |
+| `private BigDecimal validarPrecio(BigDecimal precio)` | Exige precio dentro del rango y con escala máxima de dos; lo normaliza a escala 2 sin redondeo mediante `RoundingMode.UNNECESSARY`. | No aplica |
+| `private Set<Long> validarSeleccion(List<Long> ids)` | Rechaza selecciones vacías e IDs nulos o no positivos; devuelve un `LinkedHashSet` sin repetidos y en orden recibido. | No aplica |
 
-La clase usa `@Transactional`. Las lecturas `listar` y `obtenerPorId` se ejecutan con `readOnly = true`. El servicio rechaza los argumentos inválidos con `IllegalArgumentException`. En el borrado múltiple compara el resultado de `findAllById` con la selección sin repetidos. Si falta un ID, señala el primero ausente antes de borrar. Si falla la transacción después de comenzar el borrado, sus cambios se revierten.
+El servicio exige IDs positivos, nombres de 1 a 100 caracteres después del recorte y precios de 0 a 99999999.99 con hasta dos decimales. Rechaza los argumentos inválidos con `IllegalArgumentException`. Al actualizar, comprueba que el producto exista antes de validar los cambios. Para eliminar una selección, valida los IDs, descarta los repetidos y busca los productos con `findAllById`. Si falta alguno, lanza `ProductoNoEncontradoException` con el primer ID ausente antes de borrar. Si están todos, llama a `deleteAll` en la misma transacción. Un fallo de persistencia revierte la operación completa y se comunica a la capa de presentación.
 
 #### ProductoRepository
 
-| Dato | Descripción |
+| Dato | Definición |
 | --- | --- |
-| Tipo, paquete y componente | Interfaz de `com.equipo.gestorproductos.repository`, componente Persistencia de productos. |
-| Responsabilidad y relaciones | Extiende `JpaRepository<Producto, Long>`. Spring Data JPA proporciona la implementación. `ProductoService` la utiliza para acceder a la tabla. |
-| Atributos | La interfaz no declara atributos ni métodos propios. |
+| Tipo | Interfaz. |
+| Paquete | `com.equipo.gestorproductos.repository` |
+| Componente | Persistencia de productos. |
 
-| Operación heredada | Resultado | Contrato |
+Da acceso a la tabla `productos` mediante Spring Data JPA; Spring genera su implementación en tiempo de ejecución. Extiende `JpaRepository<Producto, Long>` y no declara métodos propios. Solo accede a los datos: la validación y la interpretación de los resultados ausentes corresponden a `ProductoService`.
+
+**Dependencias y relaciones**
+
+| Clase o interfaz relacionada | Relación y propósito |
+| --- | --- |
+| `JpaRepository<Producto, Long>` | Generalización: de ella hereda las operaciones de consulta, guardado y eliminación. |
+| `Producto` | Dependencia por argumento de tipo: es la entidad que gestiona. |
+| `Long` | Dependencia por argumento de tipo: es el tipo de la clave primaria. |
+| `ProductoService` | Es usada por el servicio, que consume sus operaciones heredadas (IP-01 a IP-06). |
+
+**Atributos**
+
+No aplica. La interfaz no declara atributos.
+
+**Operaciones**
+
+El servicio utiliza las siguientes operaciones públicas heredadas de `JpaRepository<Producto, Long>`.
+
+| Firma completa | Descripción | Componente e interfaz de salida |
 | --- | --- | --- |
-| `List<Producto> findAll(Sort sort)` | Devuelve la lista según el orden solicitado. | IP-01 |
-| `Optional<Producto> findById(Long id)` | Devuelve el producto o un resultado vacío. | IP-02 |
-| `List<Producto> findAllById(Iterable<Long> ids)` | Recupera los registros existentes entre los IDs indicados. | IP-03 |
-| `<S extends Producto> S save(S entity)` | Persiste una entidad nueva o modificada. | IP-04 |
-| `void delete(Producto entity)` | Elimina la entidad indicada. | IP-05 |
-| `void deleteAll(Iterable<? extends Producto> entities)` | Elimina las entidades recibidas. | IP-06 |
+| `List<Producto> findAll(Sort sort)` | Recupera todos los productos con el orden indicado; lista vacía si no hay registros. | Persistencia de productos · IP-01 |
+| `Optional<Producto> findById(Long id)` | Busca un producto por su clave primaria. Devuelve un `Optional` vacío cuando no existe; el servicio lo interpreta. | Persistencia de productos · IP-02 |
+| `List<Producto> findAllById(Iterable<Long> ids)` | Recupera los productos existentes entre los IDs recibidos. Puede devolver menos registros que IDs solicitados; el servicio compara el resultado. | Persistencia de productos · IP-03 |
+| `<S extends Producto> S save(S entity)` | Inserta el producto si su ID es nulo (MySQL genera el ID) o actualiza el existente. Devuelve el producto guardado. | Persistencia de productos · IP-04 |
+| `void delete(Producto entity)` | Elimina el registro del producto recibido. | Persistencia de productos · IP-05 |
+| `void deleteAll(Iterable<? extends Producto> entities)` | Elimina los registros de los productos recibidos dentro de la transacción en curso. | Persistencia de productos · IP-06 |
 
 #### Producto
 
-| Dato | Descripción |
+| Dato | Definición |
 | --- | --- |
-| Tipo y paquete | Clase de `com.equipo.gestorproductos.model`. Entidad JPA compartida por las tres capas. |
-| Responsabilidad y relaciones | `@Entity` y `@Table(name = "productos")` asocian el objeto a una fila. El controlador enlaza nombre y precio, el servicio valida los valores y el repositorio persiste la entidad. |
-| Atributos privados | `Long id`, `String nombre` y `BigDecimal precio`. Inicialmente son nulos. El mapeo figura en el apartado 7.3. |
-| Constructor | `public Producto()`. Permite crear la entidad sin argumentos. |
-| Operaciones públicas | `Long getId()`, `void setId(Long id)`, `String getNombre()`, `void setNombre(String nombre)`, `BigDecimal getPrecio()` y `void setPrecio(BigDecimal precio)`. Leen y asignan los atributos. |
+| Tipo | Clase (entidad JPA). |
+| Paquete | `com.equipo.gestorproductos.model` |
+| Componente | Modelo compartido por Presentación web, Gestión de productos y Persistencia de productos. |
+
+Representa un producto y su correspondencia con una fila de `productos`. Se anota con `@Entity` y `@Table(name = "productos")`. No valida ni normaliza datos; esa responsabilidad pertenece a `ProductoService`. El mapeo de sus atributos se describe en el apartado 7.3.
+
+**Dependencias y relaciones**
+
+| Clase o interfaz relacionada | Relación y propósito |
+| --- | --- |
+| Tabla `productos` (MySQL) | Correspondencia objeto-relacional mediante JPA: cada instancia equivale a una fila. |
+| `ProductoRepository` | Es la entidad gestionada por el repositorio. |
+| `ProductoService` | Es creada, modificada y devuelta por el servicio. |
+| `ProductoController` | Es el producto que el controlador muestra y captura; solo `nombre` y `precio` son enlazables. |
+
+**Atributos**
+
+| Nombre | Tipo | Visibilidad | Valor inicial o asignación | Descripción |
+| --- | --- | --- | --- | --- |
+| `id` | `Long` | `private` | `null` hasta que MySQL lo genera al guardar. | Clave primaria autoincremental; no editable. |
+| `nombre` | `String` | `private` | `null`; el servicio asigna el valor validado y recortado. | Nombre obligatorio de hasta 100 caracteres. |
+| `precio` | `BigDecimal` | `private` | `null`; el servicio asigna el valor validado con escala 2. | Precio obligatorio en MXN, entre 0 y 99999999.99. |
+
+**Operaciones**
+
+| Firma completa | Descripción | Componente e interfaz |
+| --- | --- | --- |
+| `public Producto()` | Crea un producto con sus atributos en `null`; constructor requerido por JPA. | No aplica |
+| `public Long getId()` | Devuelve el identificador, o `null` antes de guardar. | No aplica |
+| `public void setId(Long id)` | Asigna el identificador; el formulario no lo enlaza y el servicio no lo toma de la captura. | No aplica |
+| `public String getNombre()` | Devuelve el nombre del producto. | No aplica |
+| `public void setNombre(String nombre)` | Asigna el nombre sin validarlo ni recortarlo. | No aplica |
+| `public BigDecimal getPrecio()` | Devuelve el precio del producto. | No aplica |
+| `public void setPrecio(BigDecimal precio)` | Asigna el precio sin validarlo ni redondearlo. | No aplica |
 
 #### ProductoNoEncontradoException
 
-| Dato | Descripción |
+| Dato | Definición |
 | --- | --- |
-| Tipo, paquete y componente | Excepción de negocio de `com.equipo.gestorproductos.exception`. Pertenece a Gestión de productos y extiende `RuntimeException`. |
-| Responsabilidad y relaciones | Señala que falta un producto consultado por ID. `ProductoService` la lanza y `ProductoExceptionHandler` comunica su mensaje al usuario. |
-| Atributo | `private static final long serialVersionUID = 1L`. |
-| Constructor | `public ProductoNoEncontradoException(Long id)` forma el mensaje «No se encontró el producto con ID {id}». |
-| Operación heredada | `public String getMessage()` devuelve el mensaje. |
+| Tipo | Excepción (no verificada). |
+| Paquete | `com.equipo.gestorproductos.exception` |
+| Componente | Gestión de productos. |
+
+Indica que el producto solicitado ya no existe. `ProductoService` lanza la excepción y `ProductoExceptionHandler` redirige al listado con el mensaje que identifica el registro faltante.
+
+**Dependencias y relaciones**
+
+| Clase o interfaz relacionada | Relación y propósito |
+| --- | --- |
+| `RuntimeException` | Generalización: excepción no verificada, que no obliga a declarar `throws`. |
+| `ProductoService` | Es lanzada por el servicio en `obtenerPorId`, `actualizar`, `eliminar` y `eliminarSeleccionados`. |
+| `ProductoController` | Dependencia por propagación: la deja salir hacia el manejador. |
+| `ProductoExceptionHandler` | Es atendida por el manejador, que toma de ella el mensaje. |
+
+**Atributos**
+
+| Nombre | Tipo | Visibilidad | Valor inicial o asignación | Descripción |
+| --- | --- | --- | --- | --- |
+| `serialVersionUID` | `long` | `private static final` | `1L` | Versión de serialización de la excepción. |
+
+**Operaciones**
+
+| Firma completa | Descripción | Componente e interfaz de salida |
+| --- | --- | --- |
+| `public ProductoNoEncontradoException(Long id)` | Crea la excepción con el mensaje «No se encontró el producto con ID {id}». No guarda el ID en un atributo: el mensaje ya lo incorpora. | No aplica |
+| `public String getMessage()` | Devuelve el mensaje de la excepción. Heredada de `Throwable`; no se sobrescribe. | No aplica |
 
 ### 6.2. Diagrama general de clases
 
@@ -776,6 +876,14 @@ IntelliJ IDEA es opcional para el arranque. MySQL Workbench proporciona una inte
 
 En la copia local, configura `spring.datasource.url` con `jdbc:mysql://localhost:3306/gestor_productos`. Ajusta el host y el puerto a tu instalación. En `spring.datasource.username` y `spring.datasource.password`, escribe las credenciales de una cuenta con permisos para consultar, insertar, actualizar y eliminar registros de la tabla. Git ignora el archivo personal. Las credenciales permanecen en tu equipo y la plantilla compartida conserva sus valores de ejemplo.
 
+Opcionalmente, en MySQL Workbench puedes comprobar los registros antes de iniciar la aplicación:
+
+```sql
+SELECT id, nombre, precio
+FROM gestor_productos.productos
+ORDER BY id;
+```
+
 ### 9.3. Inicio y comprobación de la aplicación
 
 Con MySQL activo, abre la terminal en la raíz del repositorio, donde se encuentran `pom.xml`, `mvnw` y `mvnw.cmd`. La consulta de versión muestra el Maven y el JDK que utiliza el Wrapper.
@@ -787,7 +895,7 @@ Con MySQL activo, abre la terminal en la raíz del repositorio, donde se encuent
 
 En IntelliJ IDEA, abre la raíz como proyecto Maven, selecciona JDK 17 y ejecuta `GestorProductosApplication.main` con la raíz como directorio de trabajo.
 
-Cuando la consola muestre `Started GestorProductosApplication`, abre [el catálogo local](http://localhost:8080/productos). Con la tabla vacía aparecen «No hay productos registrados» y «Nuevo producto». Si hay registros, comprueba que sus nombres y precios coinciden con la consulta del apartado 9.2, que el ID está en orden ascendente y que los importes muestran dos decimales. La dirección `/` también redirige al catálogo. Para detener la aplicación pulsa **Ctrl+C** en la terminal o **Stop** en IntelliJ.
+Cuando la consola muestre `Started GestorProductosApplication`, abre [el catálogo local](http://localhost:8080/productos). Con la tabla vacía aparecen «No hay productos registrados» y «Nuevo producto». Si hay registros, comprueba que aparecen por ID ascendente y que los precios muestran dos decimales. Si ejecutaste la consulta opcional del [apartado 9.2](#92-preparación-de-la-base-de-datos-y-configuración-local), compara los ID, nombres y precios con las filas del listado. La dirección `/` también redirige al catálogo. Para detener la aplicación pulsa **Ctrl+C** en la terminal o **Stop** en IntelliJ.
 
 ## 10. Demostración del sistema
 

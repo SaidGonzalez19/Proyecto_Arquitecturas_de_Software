@@ -1,0 +1,16 @@
+/* El doclet de JDK 17 importa esta hoja incluso en distribuciones sin fuentes incluidas. */
+@font-face {
+    font-family: "DejaVu Sans";
+    src: local("DejaVu Sans");
+}
+
+@font-face {
+    font-family: "DejaVu Sans";
+    font-weight: bold;
+    src: local("DejaVu Sans Bold");
+}
+
+@font-face {
+    font-family: "DejaVu Sans Mono";
+    src: local("DejaVu Sans Mono");
+}

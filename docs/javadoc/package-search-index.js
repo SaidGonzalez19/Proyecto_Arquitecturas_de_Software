@@ -1,0 +1,1 @@
+packageSearchIndex = [{"l":"All Packages","u":"allpackages-index.html"},{"l":"com.equipo.gestorproductos"},{"l":"com.equipo.gestorproductos.controller"},{"l":"com.equipo.gestorproductos.exception"},{"l":"com.equipo.gestorproductos.model"},{"l":"com.equipo.gestorproductos.repository"},{"l":"com.equipo.gestorproductos.service"}];updateSearchResults();

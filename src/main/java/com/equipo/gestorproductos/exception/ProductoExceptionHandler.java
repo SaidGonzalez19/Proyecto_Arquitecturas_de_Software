@@ -27,6 +27,8 @@ public class ProductoExceptionHandler {
     }
 
     /**
+     * Devuelve al usuario al listado con el mensaje del producto inexistente.
+     *
      * @param excepcion error de negocio cuyo mensaje identifica el producto
      * @param atributosRedireccion recibe el mensaje que se mostrará en el listado
      * @return redirección al catálogo
@@ -39,6 +41,8 @@ public class ProductoExceptionHandler {
     }
 
     /**
+     * Muestra una página de recuperación cuando falla el acceso al catálogo.
+     *
      * @param excepcion fallo de acceso a datos o de transacción que impidió consultar
      * @return respuesta HTML 503 con un enlace para volver a intentar la consulta
      */
@@ -47,7 +51,11 @@ public class ProductoExceptionHandler {
         return construirRespuestaError();
     }
 
-    /** Construye una página independiente de las plantillas y de la base de datos. */
+    /**
+     * Construye una página independiente de las plantillas y de la base de datos.
+     *
+     * @return respuesta de servicio no disponible con enlace al listado
+     */
     private ResponseEntity<String> construirRespuestaError() {
         String contexto = ServletUriComponentsBuilder.fromCurrentContextPath().build().getPath();
         String html = """

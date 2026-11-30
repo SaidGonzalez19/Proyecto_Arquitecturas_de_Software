@@ -67,6 +67,21 @@
 				<groupId>org.springframework.boot</groupId>
 				<artifactId>spring-boot-maven-plugin</artifactId>
 			</plugin>
+			<plugin>
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-javadoc-plugin</artifactId>
+				<configuration>
+					<notimestamp>true</notimestamp>
+					<docfilessubdirs>true</docfilessubdirs>
+					<locale>es</locale>
+					<encoding>UTF-8</encoding>
+					<docencoding>UTF-8</docencoding>
+					<detectJavaApiLink>false</detectJavaApiLink>
+					<additionalOptions>
+						<additionalOption>--no-platform-links</additionalOption>
+					</additionalOptions>
+				</configuration>
+			</plugin>
 		</plugins>
 	</build>
 

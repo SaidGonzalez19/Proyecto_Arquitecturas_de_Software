@@ -30,14 +30,30 @@ Un *starter* reúne las bibliotecas necesarias para una función. Se incluyen:
 
 ## 3. Preparar MySQL
 
-1. Iniciar el servidor MySQL 8.4.13 y conectarse desde MySQL Workbench o su cliente de terminal.
-2. Ejecutar `SELECT VERSION();` para comprobar la versión del servidor. El cliente de XAMPP puede corresponder a MariaDB y no confirma que se esté usando MySQL.
-3. Ejecutar `sql/00-crear-base.sql` para crear la base vacía `gestor_productos`. Las tablas se incorporarán durante el desarrollo de persistencia.
-4. Disponer de un usuario local con permisos sobre esa base.
+Instala MySQL Server 8.4.13 e inicia el servicio. Si usas WampServer, selecciona la conexión de MySQL en Workbench y comprueba el servidor y el puerto con `SELECT VERSION(), @@port;`.
 
-En la raíz del repositorio, copiar `application-local.properties.example` como `application-local.properties` y sustituir el usuario y la contraseña por los de la instalación local. Ajustar host o puerto si son distintos de `localhost:3306`.
+1. Abre la conexión en MySQL Workbench con una cuenta que tenga permiso para crear la base y la tabla.
+2. En **File → Open SQL Script**, abre [sql/00-crear-base.sql](../sql/00-crear-base.sql). Sin seleccionar texto, pulsa el rayo para ejecutar todo el archivo. Esto crea la base `gestor_productos`.
+3. En la misma conexión, abre y ejecuta [sql/01-crear-tabla-productos.sql](../sql/01-crear-tabla-productos.sql) del mismo modo. El script selecciona la base y crea la tabla `productos`. Hibernate tiene `ddl-auto=none`, así que ambos scripts deben ejecutarse antes de iniciar la aplicación.
+4. En una pestaña SQL de Workbench, ejecuta la consulta siguiente. Si la instalación es nueva, el resultado debe ser una cuadrícula vacía con las columnas `id`, `nombre` y `precio`. Si ya existen productos, se mostrarán las filas guardadas.
 
-El archivo personal está excluido de Git. Se carga desde la raíz del proyecto mediante `spring.config.import`, por lo que los comandos deben ejecutarse en esa carpeta.
+```sql
+SELECT id, nombre, precio FROM gestor_productos.productos ORDER BY id;
+```
+
+### Configurar la conexión de la aplicación
+
+Desde la raíz del repositorio (la carpeta que contiene `pom.xml`), crea tu archivo local a partir de la plantilla.
+
+```text
+# macOS
+cp application-local.properties.example application-local.properties
+
+# Windows PowerShell
+Copy-Item application-local.properties.example application-local.properties
+```
+
+Edita `application-local.properties`. En `spring.datasource.url`, conserva el nombre de la base y ajusta el servidor o puerto si difiere de `jdbc:mysql://localhost:3306/gestor_productos`. En `spring.datasource.username` y `spring.datasource.password`, escribe los datos de una cuenta local con permisos de consulta, inserción, actualización y borrado sobre `gestor_productos.productos`. Git ignora este archivo. Conserva los marcadores de ejemplo en la plantilla compartida.
 
 También se puede configurar la conexión mediante `DB_URL`, `DB_USERNAME` y `DB_PASSWORD`, sin crear el archivo personal. Si existe el archivo, sus propiedades de conexión tienen prioridad sobre esas alternativas.
 
@@ -52,55 +68,49 @@ También se puede configurar la conexión mediante `DB_URL`, `DB_USERNAME` y `DB
 | `spring.datasource.url` | Dirección JDBC del servidor y nombre de la base. |
 | `spring.datasource.username` / `password` | Datos del usuario con el que se establece la conexión. |
 | `spring.jpa.hibernate.ddl-auto=none` | Impide que Hibernate cree o modifique automáticamente las tablas. |
-| `spring.jpa.open-in-view=false` | Evita mantener el acceso JPA abierto durante la generación de las vistas. Los datos para la vista deberán prepararse desde el servicio. |
+| `spring.jpa.open-in-view=false` | Evita mantener el acceso JPA abierto durante la generación de las vistas. El servicio prepara los datos que usará la vista. |
 
 Las expresiones `${VARIABLE:valor}` leen una variable de entorno y usan el valor indicado después de `:` si está ausente.
 
 ## 5. Ejecutar y comprobar
 
-Primero, comprobar que el Wrapper utiliza Java 17:
+Desde la raíz del repositorio, comprueba que el Wrapper utiliza Maven 3.9.16 con Java 17.
 
-```bash
+```text
 # macOS
-java -version
 ./mvnw -version
 
 # Windows PowerShell
-java -version
 .\mvnw.cmd -version
 ```
 
-Con MySQL iniciado y la conexión configurada:
+Con MySQL iniciado, la tabla creada y la conexión configurada, ejecuta las pruebas desde esa carpeta.
 
-```bash
+```text
 # macOS
 ./mvnw clean verify
-./mvnw spring-boot:run
 
 # Windows PowerShell
 .\mvnw.cmd clean verify
+```
+
+Maven compila, ejecuta las pruebas y genera el JAR en `target/`. La prueba de conexión comprueba que se esté usando MySQL con la base `gestor_productos`. La prueba de integración del servicio crea sus propios productos, comprueba la reversión del borrado múltiple y limpia los registros de prueba.
+
+Para iniciar el servidor desde la misma carpeta, ejecuta el comando de tu sistema.
+
+```text
+# macOS
+./mvnw spring-boot:run
+
+# Windows PowerShell
 .\mvnw.cmd spring-boot:run
 ```
 
-`clean verify` compila, ejecuta las pruebas y genera el JAR en `target/`. La prueba inicial carga Spring y comprueba que la conexión sea con MySQL y con la base `gestor_productos`. Requiere una conexión real y no modifica registros.
+Cuando aparezca `Started GestorProductosApplication`, abre [el catálogo](http://localhost:8080/productos). Con la tabla vacía debe aparecer **No hay productos registrados** y el botón para crear un producto. La raíz `/` también redirige al listado. Detén el servidor con `Ctrl+C`.
 
-`spring-boot:run` inicia la aplicación y Tomcat en el puerto 8080. La consola debe mostrar `Started GestorProductosApplication`. Se detiene con `Ctrl+C`.
+## 6. Consultar la API Java
 
-Esta base todavía no tiene pantallas ni rutas del catálogo. Por ello, abrir `http://localhost:8080/` devuelve HTTP 404; la página de productos se incorporará durante el desarrollo de la interfaz y los controladores.
-
-## 6. Abrir en IntelliJ IDEA
-
-Abrir la carpeta del repositorio y cargar `pom.xml` como proyecto Maven. Seleccionar JDK 17 tanto en **Project SDK** como en el JDK del **Maven Runner**, y utilizar Maven Wrapper como distribución de Maven.
-
-Después de configurar MySQL, ejecutar `GestorProductosApplication`. El directorio de trabajo de la configuración de ejecución debe ser la raíz del repositorio para que se encuentre el archivo personal de conexión.
-
-## 7. Clase principal y prueba inicial
-
-`GestorProductosApplication` contiene `main`, el punto de entrada de Java. Su llamada a `SpringApplication.run(...)` prepara Spring e inicia el servidor web.
-
-La anotación `@SpringBootApplication` indica que esa es la clase de configuración principal: habilita la configuración automática según las dependencias e inicia la búsqueda de componentes desde su paquete. Los futuros paquetes `controller`, `service`, `repository`, `model` y `exception` se ubicarán debajo de `com.equipo.gestorproductos`.
-
-En la prueba, `@SpringBootTest` carga la aplicación completa, `@Autowired` solicita a Spring la conexión administrada (`DataSource`) y `@Test` identifica el método que ejecuta JUnit. `DataSource` proporciona conexiones con la base de datos.
+Abre [el índice de Javadoc](javadoc/index.html) desde la copia local. El [README](../README.md#regenerar-el-javadoc) contiene los comandos para regenerar la documentación de `src/main/java` en macOS y Windows PowerShell.
 
 ## Referencias
 

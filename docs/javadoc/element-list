@@ -1,0 +1,6 @@
+com.equipo.gestorproductos
+com.equipo.gestorproductos.controller
+com.equipo.gestorproductos.exception
+com.equipo.gestorproductos.model
+com.equipo.gestorproductos.repository
+com.equipo.gestorproductos.service

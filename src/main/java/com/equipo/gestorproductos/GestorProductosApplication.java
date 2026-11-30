@@ -9,6 +9,10 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
 @SpringBootApplication
 public class GestorProductosApplication {
 
+	/** Crea la configuración principal que Spring utiliza al iniciar la aplicación. */
+	public GestorProductosApplication() {
+	}
+
 	/**
 	 * Inicia Spring y el servidor web integrado.
 	 *
